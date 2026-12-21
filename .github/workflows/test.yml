@@ -103,3 +103,28 @@ jobs:
           version: ${{ inputs.version || 'latest' }}
           working-directory: counter
           test: test -s public/index.js
+      - name: emcc is the newest emscripten release
+        run: |
+          emcc --version | head -1
+          emcc --version | head -1 | grep -F -q " $(./emscripten/version.sh latest) "
+
+  # setup-miso/emscripten alone: the newest release, which builds a program
+  emscripten:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: ./emscripten
+        id: latest
+      - name: emcc is the newest emscripten release
+        run: |
+          latest=$(./emscripten/version.sh latest)
+          echo "emscripten ${{ steps.latest.outputs.version }} (latest: $latest)"
+          [ "${{ steps.latest.outputs.version }}" = "$latest" ]
+          emcc --version | head -1 | grep -F -q " $latest "
+          echo 'int main(void) { return 0; }' > main.c
+          emcc main.c -o main.js
+          node main.js

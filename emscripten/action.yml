@@ -1,0 +1,41 @@
+# Set up emscripten as setup-miso does for a browser target: the newest
+# release, with setup-emsdk, cached.  For a job that has miso some other way
+# (a miso it built), or that builds with emcc and no miso.yml:
+#
+#   - uses: haskell-miso/setup-miso/emscripten@v1
+#
+# Linux and macOS.
+name: Setup emscripten for miso
+description: Set up the newest emscripten release with setup-emsdk, cached, as setup-miso does for a browser target
+author: haskell-miso
+
+inputs:
+  version:
+    description: The emscripten version to set up, or latest (the newest release now)
+    default: latest
+  cache:
+    description: Cache emscripten (in .emsdk-cache in the workspace, keyed on its version)
+    default: 'true'
+
+outputs:
+  version:
+    description: The emscripten version set up
+    value: ${{ steps.version.outputs.version }}
+
+runs:
+  using: composite
+  steps:
+    - name: The emscripten version
+      id: version
+      shell: bash
+      env:
+        EMSCRIPTEN: ${{ inputs.version }}
+      run: echo "version=$("$GITHUB_ACTION_PATH/version.sh" "$EMSCRIPTEN")" >> "$GITHUB_OUTPUT"
+
+    - name: Set up emscripten
+      uses: mymindstorm/setup-emsdk@v16
+      with:
+        version: ${{ steps.version.outputs.version }}
+        # emsdk, cached in the workspace (setup-emsdk caches under it only)
+        actions-cache-folder: ${{ inputs.cache == 'true' && '.emsdk-cache' || '' }}
+        cache-key: emsdk-${{ steps.version.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
