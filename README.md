@@ -51,7 +51,14 @@ Its output `version` is the emscripten version it set up.
 
 ## Releases
 
-A release is a tag `vX.Y.Z`, published on GitHub (where "Publish this Action
-to the GitHub Marketplace" lists it on the Marketplace).  Once it is published,
-the `release` workflow moves the major tag `vX` to it, so `@v1` gets it.
+A release is a tag `vX.Y.Z`.  Pushing it runs the `release` workflow: once the
+tests pass at the tag, it makes the GitHub release (its notes generated) and
+moves the major tag `vX` to it, so `@v1` gets it.
+
+```bash
+git tag v1.1.0 && git push origin v1.1.0
+```
+
+GitHub's API cannot list a release on the Marketplace.  To list it, edit the
+release on GitHub and tick "Publish this Action to the GitHub Marketplace".
 
