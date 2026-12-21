@@ -1,11 +1,13 @@
 # Test the action with a miso release: a native project, and a browser one
-# (with emscripten).  Weekly, to catch a new release of haskell-miso/cli.
+# (with emscripten).  Weekly, to catch a new release of haskell-miso/cli; and
+# before a release of the action (release.yml calls it).
 name: test
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_call:
   schedule:
     - cron: '0 6 * * 1'
   workflow_dispatch:
