@@ -7,7 +7,8 @@
 #
 # It runs miso test when miso.yml has tests.
 #
-# Linux and macOS.  emscripten is set up when miso.yml has a browser target.
+# Linux and macOS.  emscripten is set up when miso.yml has a browser target:
+# the newest release, as setup-miso/emscripten (emscripten/action.yml) does.
 name: Setup miso
 description: Install the miso tool (MicroHs, MicroCabal, miso) from a release, and build and test a miso project
 author: haskell-miso
@@ -49,6 +50,34 @@ outputs:
 runs:
   using: composite
   steps:
+    # emscripten first, so that the install's miso doctor finds emcc.  The
+    # version is the one setup-miso/emscripten sets up (emscripten/version.sh)
+    - name: Look for a browser target
+      id: emscripten
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        EMSCRIPTEN: ${{ inputs.emscripten }}
+      run: |
+        case "$EMSCRIPTEN" in
+          none) v= ;;
+          auto)
+            if [ -f miso.yml ] && grep -Eq '^[[:space:]]*target:[[:space:]]*browser(_js)?[[:space:]]*(#.*)?$' miso.yml
+            then v=latest; else v=; fi ;;
+          *) v=$EMSCRIPTEN ;;
+        esac
+        [ -z "$v" ] || v=$("$GITHUB_ACTION_PATH/emscripten/version.sh" "$v")
+        echo "version=$v" >> "$GITHUB_OUTPUT"
+
+    - name: Set up emscripten
+      if: steps.emscripten.outputs.version != ''
+      uses: mymindstorm/setup-emsdk@v16
+      with:
+        version: ${{ steps.emscripten.outputs.version }}
+        # emsdk, cached in the workspace (setup-emsdk caches under it only)
+        actions-cache-folder: ${{ inputs.cache == 'true' && '.emsdk-cache' || '' }}
+        cache-key: emsdk-${{ steps.emscripten.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
+
     - name: Install miso
       id: install
       shell: bash
@@ -80,37 +109,6 @@ runs:
         key: miso-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-${{ hashFiles(format('{0}/miso.yml', inputs.working-directory), format('{0}/miso.lock', inputs.working-directory)) }}
         restore-keys: |
           miso-${{ runner.os }}-${{ runner.arch }}-${{ steps.install.outputs.version }}-
-
-    - name: Look for a browser target
-      id: emscripten
-      shell: bash
-      working-directory: ${{ inputs.working-directory }}
-      env:
-        EMSCRIPTEN: ${{ inputs.emscripten }}
-      run: |
-        case "$EMSCRIPTEN" in
-          none) v= ;;
-          auto)
-            if [ -f miso.yml ] && grep -Eq '^[[:space:]]*target:[[:space:]]*browser(_js)?[[:space:]]*(#.*)?$' miso.yml
-            then v=latest; else v=; fi ;;
-          *) v=$EMSCRIPTEN ;;
-        esac
-        # the version latest is now, so that the cache of it is not kept forever
-        if [ "$v" = latest ]; then
-          v=$(curl -fsSL --retry 3 https://raw.githubusercontent.com/emscripten-core/emsdk/main/emscripten-releases-tags.json \
-              | sed -n 's/^ *"latest": *"\([^"]*\)".*/\1/p' | head -1)
-          [ -n "$v" ] || { echo "::error::could not find the latest emscripten version"; exit 1; }
-        fi
-        echo "version=$v" >> "$GITHUB_OUTPUT"
-
-    - name: Set up emscripten
-      if: steps.emscripten.outputs.version != ''
-      uses: mymindstorm/setup-emsdk@v16
-      with:
-        version: ${{ steps.emscripten.outputs.version }}
-        # emsdk, cached in the workspace (setup-emsdk caches under it only)
-        actions-cache-folder: ${{ inputs.cache == 'true' && '.emsdk-cache' || '' }}
-        cache-key: emsdk-${{ steps.emscripten.outputs.version }}-${{ runner.os }}-${{ runner.arch }}
 
     - name: miso doctor
       if: hashFiles(format('{0}/miso.yml', inputs.working-directory)) != ''

@@ -21,10 +21,37 @@ jobs:
 | `build` | `true` | run `miso build` (`false`: only install miso) |
 | `lint` | `false` | run `miso lint` before the build |
 | `test` | `auto` | after the build: `auto` runs `miso test` when `miso.yml` has a `tests:` section, `true` always runs it, `false` runs nothing, and anything else is a shell command (such as `miso test spec -- --fast`) |
-| `emscripten` | `auto` | set up emscripten: `auto` (when `miso.yml` has a `browser` or `browser_js` target), `none`, or a version |
+| `emscripten` | `auto` | set up emscripten: `auto` (the newest release, when `miso.yml` has a `browser` or `browser_js` target), `latest`, `none`, or a version |
 | `cache` | `true` | cache the installed packages and browser runtimes (keyed on `miso.yml` and `miso.lock`), and emscripten (in `.emsdk-cache` in the workspace, keyed on its version) |
 
 It puts `miso` on the `PATH` for the later steps, and sets `MISO_HOME`; its
 outputs are `version` and `miso-home`.  It runs on Linux and macOS (on
 Windows, run `install.sh` in an MSYS2 shell).
+
+## emscripten alone
+
+`haskell-miso/setup-miso/emscripten` sets up emscripten as `setup-miso` does
+for a browser target: the newest release, with
+[setup-emsdk](https://github.com/mymindstorm/setup-emsdk), cached.  It is for
+a job that has `miso` another way, such as the CI of
+[haskell-miso/cli](https://github.com/haskell-miso/cli), which tests the
+`miso` it builds with the emscripten its users get:
+
+```yaml
+      - uses: haskell-miso/setup-miso/emscripten@v1
+      - run: emcc --version
+```
+
+| input | default | |
+|---|---|---|
+| `version` | `latest` | the emscripten version: `latest` is the newest release now |
+| `cache` | `true` | cache emscripten (in `.emsdk-cache` in the workspace, keyed on its version) |
+
+Its output `version` is the emscripten version it set up.
+
+## Releases
+
+A release is a tag `vX.Y.Z`, published on GitHub (where "Publish this Action
+to the GitHub Marketplace" lists it on the Marketplace).  Once it is published,
+the `release` workflow moves the major tag `vX` to it, so `@v1` gets it.
 
